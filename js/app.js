@@ -18,39 +18,53 @@
   /* ---------- the big picture ---------- */
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // which view is large on each step; the other sits in the corner and swaps when clicked
-  const VIEWS = { surface: ['patio'], type: ['patio', 'macro'], colour: ['patio', 'macro'], border: ['patio'], sand: ['macro', 'patio'], finish: ['macro', 'patio'], grip: ['macro', 'patio'], result: ['patio', 'macro'] };
+  const VIEWS = { surface: ['patio'], type: ['patio', 'macro'], colour: ['patio', 'macro'], border: ['patio'], sand: ['macro', 'patio'], finish: ['macro', 'patio'], grip: ['macro', 'patio'], result: ['patio', 'macro'], start: ['patio'], summary: ['wide'] };
   const COMPARE = ['finish', 'result'];
-  const viewLook = v => v === 'macro' ? look({ border: 'none' }) : look();
-  let swap = false, split = 50;
+  const viewLook = v => step === 'start' ? look({ finish: 'high' }) : v === 'macro' ? look({ border: 'none' }) : look();
+  const WORN = { finish: SW.UNSEALED, grip: false, worn: true }; // weeds, moss and grime
+  let swap = false, split = 45;
   function stage() {
     const s = $('#stage'); s.textContent = ''; s.className = 'stage';
-    if (step === 'start') return s.append(el(`<img class="fill cover" src="${SW.PHOTO.house}" alt="A home with a finished interlock driveway">`));
+    if (step === 'start') { s.append(el('<canvas class="fill" id="view" role="img" aria-label="The same driveway, restored"></canvas>'), slider('Before', 'After')); paint(false); if (!shown) sweep(); return; }
     if (step === 'photo') { s.append(el(st.photo ? '<img class="fill whole" alt="Your photo">' : `<img class="fill" src="${SW.PHOTO.house}" alt="Example photo of a whole driveway">`), el(`<p class="chip">${st.photo ? 'Your photo' : '<b>Best photo:</b> stand back and get the whole area in, like this'}</p>`)); if (st.photo) s.querySelector('img').src = st.photo.url; return; }
-    if (step === 'steps') { s.classList.add('strips'); jobsList().forEach(([t, , l, v], i) => { const d = el(`<figure><canvas></canvas><figcaption><i>${i + 1}</i>${t}</figcaption></figure>`); s.append(d); later(d.firstChild, l, v); }); return; }
+    if (step === 'steps') {
+      s.classList.add('strips'); jobsList().forEach(([t, , l, v, was], i) => {
+        const d = el(`<figure><canvas></canvas>${was ? '<div class="was"><canvas></canvas></div><p class="chip">Before</p><p class="chip hot">After</p>' : ''}<figcaption><i>${i + 1}</i>${t}</figcaption></figure>`); s.append(d); later(d.firstChild, l, v); if (was) later(d.querySelector('.was canvas'), was, v);
+      }); return;
+    }
     if (step === 'summary') {
       const used = [...(st.surface === 'interlock' ? [SAND] : []), SEALERS[st.surface], ...(gripOk() && st.grip ? [GRIP] : [])]; s.classList.add('sheet');
-      s.append(el('<canvas class="wide" role="img" aria-label="Sample of the finished look"></canvas>'), el('<h2 class="use">What we use on your project</h2>'), el(`<div class="products" style="--n:${used.length}">${used.map(p => product(p)).join('')}</div>`)); later(s.firstChild, look(), 'patio'); return;
+      s.append(el('<div class="wide"><canvas class="fill" id="view" role="img" aria-label="Sample of the finished look"></canvas></div>'), el('<h2 class="use">What we use on your project</h2>'), el(`<div class="products" style="--n:${used.length}">${used.map(p => product(p)).join('')}</div>`)); s.firstChild.append(slider('Before', 'After')); paint(false); return;
     }
     if (step === 'result' && st.photo) { // their photo next to the finished sample
       s.classList.add('two'); s.append(el('<figure><img class="fill" alt="Your project today"><p class="chip">Before</p></figure>'), el('<figure><canvas class="fill" id="view" role="img" aria-label="Sample of the finished look"></canvas><p class="chip hot">After</p></figure>'));
       s.querySelector('img').src = st.photo.url;
     } else {
       s.append(el('<canvas class="fill" id="view" role="img" aria-label="Sample of your project"></canvas>'));
-      if (COMPARE.includes(step)) s.append(el('<div class="split"><canvas class="fill" id="before" aria-hidden="true"></canvas><div class="line" aria-hidden="true"><span></span></div><p class="chip left">Not sealed</p><p class="chip hot right" id="now"></p><input type="range" id="split" min="0" max="100" step="0.5" aria-label="Drag to compare not sealed and sealed"></div>'));
+      if (COMPARE.includes(step)) s.append(step === 'result' ? slider('Before', 'After') : slider('Not sealed', ''));
       else s.append(el('<p class="chip" id="now"></p>'));
     }
     if (VIEWS[step][1]) { const b = el('<button type="button" class="inset" id="inset"><canvas></canvas><span></span></button>'); b.onclick = () => { swap = !swap; paint(true); }; s.append(b); }
     if (st.photo && ['type', 'colour', 'border'].includes(step)) { const f = el('<figure class="yours"><img alt="Your photo"><figcaption>Your photo</figcaption></figure>'); f.querySelector('img').src = st.photo.url; s.append(f); }
-    const r = $('#split'); if (r) { r.value = split; r.oninput = () => { split = +r.value; slide(); }; r.onpointerup = () => r.blur(); slide(); }
     paint(false);
   }
-  const slide = () => $('.split').style.setProperty('--at', split + '%');
+  // Drag to compare: the first picture on the left, the second on the right
+  function slider(a, b) {
+    const d = el(`<div class="split"><canvas class="fill" id="before" aria-hidden="true"></canvas><div class="line" aria-hidden="true"><span></span></div><p class="chip left">${a}</p><p class="chip hot right"${b ? '' : ' id="now"'}>${b}</p><input type="range" id="split" min="0" max="100" step="0.5" value="${split}" aria-label="Drag to compare before and after">${b && step !== 'result' ? '<p class="sample">Sample preview, not a real job</p>' : ''}</div>`), r = d.querySelector('input');
+    const set = () => d.style.setProperty('--at', split + '%'); r.oninput = () => { shown = true; split = +r.value; set(); }; r.onpointerup = () => r.blur(); set(); return d;
+  }
+  let shown = false; // the first page opens on the worn driveway, then slides over once to show the difference
+  function sweep() {
+    shown = true; if (calm) return; const t0 = performance.now(), from = 96, to = split;
+    const tick = t => { const d = $('.split'); if (!d || step !== 'start' || +$('#split').value !== to) return; const k = Math.min(1, Math.max(0, (t - t0 - 900) / 1700)), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; d.style.setProperty('--at', from + (to - from) * e + '%'); if (k < 1) requestAnimationFrame(tick); };
+    $('.split').style.setProperty('--at', from + '%'); requestAnimationFrame(tick);
+  }
   const label = () => ({ surface: () => st.surface === 'concrete' ? 'Concrete' : 'Interlock', type: () => TYPES[st.type].name, colour: () => COLOURS[st.colour].name, border: () => st.border === 'none' ? 'No border' : BORDERS[st.border].name + ' border', sand: () => SANDS[st.sand].name + ' sand', grip: () => st.grip ? 'With Seal Grip' : 'Without Seal Grip' }[step] || (() => FINISHES[st.finish].name))();
   function paint(fade, quick) { // draw the big picture, fading from the last one
     const c = $('#view'); if (!c) return; let [big, small] = VIEWS[step]; if (swap && small) [big, small] = [small, big];
     if (fade && !calm && c.width > 300) { document.querySelectorAll('.ghosted').forEach(g => g.remove()); const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; g.className = 'fill ghosted'; g.getContext('2d').drawImage(c, 0, 0); c.after(g); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease' }).onfinish = () => g.remove(); }
     if (!size(c)) return; const q = quick ? .5 : 1.2; SW.draw(c, viewLook(big), big, q);
-    const b = $('#before'); if (b && size(b)) SW.draw(b, { ...viewLook(big), finish: SW.UNSEALED, grip: false }, big, q);
+    const b = $('#before'); if (b && size(b)) SW.draw(b, { ...viewLook(big), ...(step === 'finish' ? { finish: SW.UNSEALED, grip: false } : WORN) }, big, q);
     const n = $('#inset'); if (n) { const k = n.querySelector('canvas'); if (size(k)) SW.draw(k, viewLook(small), small, quick ? 1 : 1.5); n.querySelector('span').textContent = small === 'macro' ? 'Up close' : 'Whole driveway'; n.setAttribute('aria-label', small === 'macro' ? 'Show the close-up large' : 'Show the whole driveway large'); }
     const t = $('#now'); if (t) t.textContent = label();
   }
@@ -69,12 +83,12 @@
   const product = (p, n = 9) => `<section class="product"><img src="${p.img}" alt="${p.name}"><div><h3>${p.name}</h3><ul>${p.facts.slice(0, n).map(f => `<li>${f}</li>`).join('')}</ul></div></section>`;
   const plain = { border: 'none', tone: 0 };
   const jobsList = () => { const base = { ...look(plain), finish: SW.UNSEALED, grip: false }, inter = st.surface === 'interlock';
-    return [['Deep clean', inter ? 'We wash away the dirt and clear out weeds and old sand.' : 'We wash away the dirt and grime built up over the years.', base, 'strip'],
-      ...(inter ? [['Re-sand', 'Fresh polymeric sand goes into every joint and sets firm.', base, 'macro']] : []),
-      ['Seal', 'A sealer protects the surface and brings out the colour.', { ...base, finish: FINISHES.high }, 'macro']]; };
+    return [['Deep clean', inter ? 'Out come the weeds, the moss and years of grime.' : 'Years of dirt and grime come off first.', base, 'strip', { ...base, ...WORN }],
+      ...(inter ? [['Re-sand', 'Fresh polymeric sand fills every joint and helps keep the weeds away.', base, 'macro']] : []),
+      ['Seal', 'A sealer brings out the colour and protects it.', { ...base, finish: FINISHES.high }, 'macro']]; };
   // label, headline, line under it; b is where the choices go
   const PAGES = {
-    start: () => ['Interlock and concrete restoration', 'See it finished before we start.', 'Your stone, your sand, your shine.'],
+    start: () => ['Interlock and concrete restoration', 'See it finished before we start.', 'Weeds, stains, faded stone? Drag the line to see what it could be.'],
     surface: b => { b.append(cards('surface', [
         { key: 'interlock', name: 'Interlock', tip: 'Paving stones with sand in the joints', look: look({ type: 'herringbone', colour: 'red', ...plain }) },
         { key: 'concrete', name: 'Concrete', tip: 'Stamped or plain', look: look({ type: 'stampstone', colour: 'tan', ...plain }) }], 'close', 'tall')); return ['Your project', 'What are we restoring?']; },
@@ -85,7 +99,7 @@
       d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
       d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); addPhoto(e.dataTransfer.files[0]); }; b.append(d);
       if (st.photo) { const r = el('<button type="button" class="link">Remove photo</button>'); r.onclick = () => { st.photo = null; build(); }; b.append(r); }
-      return ['Optional', st.photo ? 'Here it is today.' : 'Got a photo of it today?', st.photo ? '' : 'We will put it beside the finished look.'];
+      return ['Optional', st.photo ? 'Here it is today.' : 'Got a photo of it today?', st.photo ? '' : 'Weeds and all. We will put it beside the finished look.'];
     },
     type: b => { const l = Object.entries(TYPES).filter(([, t]) => t.surface === st.surface); b.append(cards('type', l.map(([key, t]) => ({ key, name: t.name, look: { ...look({ type: key, ...plain }), colour: t.colours[0] } })), 'close', l.length > 4 ? 'grid' : 'tall')); return ['The pattern', 'Which one looks like yours?']; },
     colour: b => {
@@ -98,10 +112,10 @@
     sand: b => { b.append(cards('sand', Object.entries(SANDS).map(([key, s]) => ({ key, name: s.name, tip: s.tip, look: look({ sand: key, border: 'none' }) })), 'macro', 'rows'), el(product(SAND))); return ['Polymeric sand', 'Pick your sand.']; },
     finish: b => { b.append(cards('finish', Object.entries(FINISHES).filter(([, f]) => !f.only || f.only === st.surface).map(([key, f]) => ({ key, name: f.name, tip: f.tip, look: look({ finishObj: f, grip: false, border: 'none' }) })), 'macro', 'rows'), el(product(SEALERS[st.surface], st.surface === 'concrete' ? 3 : 4))); return ['Sealer', 'How much shine?']; },
     grip: b => { b.append(cards('grip', [{ key: '1', name: 'Add Seal Grip', tip: 'You can see and feel a light texture', look: look({ grip: true, border: 'none' }) }, { key: '', name: 'No thanks', tip: 'Shiny finishes can be slippery when wet', look: look({ grip: false, border: 'none' }) }], 'macro', 'rows'), el(product(GRIP))); return ['Optional add-on', 'Want extra grip?']; },
-    result: b => { b.append(el(`<p class="note">${NOTE}</p>`)); return ['The result', st.photo ? 'Before and after.' : 'Your finished look.', st.photo ? '' : 'Drag the line to see the difference.']; },
+    result: b => { b.append(el(`<p class="note">${NOTE}</p>`)); return ['The result', st.photo ? 'From this. To this.' : 'Picture coming home to this.', st.photo ? '' : 'Same driveway. Drag the line.']; },
     summary: b => {
       b.append(el(`<dl class="picks">${choices().map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join('')}</dl>`), el('<div class="acts"><button type="button" class="btn line" id="save">Save as picture</button><button type="button" class="btn line" id="print">Print</button></div>'));
-      return ['The plan', 'Your project.'];
+      return ['Your project', 'Ready when you are.'];
     },
   };
   const NAMES = { surface: 'Surface', steps: 'What we do', photo: 'Photo', type: 'Pattern', colour: 'Colour', border: 'Border', sand: 'Sand', finish: 'Shine', grip: 'Seal Grip', result: 'Result', summary: 'Plan' };
@@ -158,7 +172,7 @@
   }
   const next = () => { $('#next').textContent = step === 'start' ? 'Start' : step === 'photo' && !st.photo ? 'Skip' : step === 'summary' ? 'New project' : 'Next'; };
   const render = build;
-  function go(s) { if (!s) return; step = s; swap = false; split = s === 'finish' ? 28 : 42; build(); window.scrollTo(0, 0); $('#head h1').focus({ preventScroll: true }); }
+  function go(s) { if (!s) return; step = s; swap = false; split = s === 'finish' ? 28 : s === 'summary' ? 55 : 45; build(); window.scrollTo(0, 0); $('#head h1').focus({ preventScroll: true }); }
   const move = n => { if (n > 0 && step === 'summary') { st = fresh(); return go('start'); } const o = order(); moved = n; go(o[o.indexOf(step) + n]); };
 
   $('#body').addEventListener('change', e => {

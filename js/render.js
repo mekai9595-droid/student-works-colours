@@ -5,7 +5,7 @@ in vec2 p; out vec2 q; void main(){ q=p; gl_Position=vec4(p,0.,1.); }`;
   const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 q; out vec4 o;
-uniform sampler2D uA,uB,uHouse,uMask; uniform float uT,uPx,uAspect,uFov,uPitch,uTone,uMix,uRich,uGloss,uRough,uGrip,uBorder,uConcrete,uBroom,uScene,uGrain,uFocus,uJoint,uSun;
+uniform sampler2D uA,uB,uHouse,uMask; uniform float uT,uPx,uAspect,uFov,uPitch,uTone,uMix,uRich,uGloss,uRough,uGrip,uBorder,uConcrete,uBroom,uScene,uGrain,uFocus,uJoint,uSun,uWorn;
 uniform vec3 uEye,uC1,uC2,uC3,uSand,uB1,uB2; uniform vec4 uCrop;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -86,6 +86,18 @@ void main(){
   vec3 base=mix(st,sand,jm); float rich=uRich*mix(1.,.75,jm);
   vec3 wet=base*.42/(1.-.58*base); base=mix(base,wet,rich); float lum=dot(base,vec3(.3,.59,.11)); base=max(mix(vec3(lum),base,1.+mix(.08,-.3,smoothstep(.42,.66,base.g/max(base.r,.001)))*rich),0.);
   float dust=(1.-smoothstep(0.,.3,uRich))*(.17+.26*vn(P.xz*1.3)*vn(P.xz*7.))*(uConcrete>.5?.6:1.); base=mix(base,vec3(.47,.455,.43)*(.75+.6*lum),dust*(1.-jm));
+  if(uWorn>.5){ // years of neglect: a grey-brown film over the colour, moss along the joints, washed-out sand, oil
+    float n1=vn(P.xz*.45+2.)*.6+vn(P.xz*1.7)*.4,n2=vn(P.xz*3.1+11.)*.5+vn(P.xz*9.)*.3+vn(P.xz*31.)*.2,n3=vn(P.xz*70.+5.); float l0=dot(base,vec3(.3,.59,.11));
+    base=mix(base,vec3(.158,.140,.112)*(.55+1.5*l0)*(.75+.5*n2),clamp(.52+.46*n1+.25*(r1-.5),.42,.88)*(1.-jm*.6));
+    base*=mix(1.,.62,smoothstep(.55,.8,vn(P.xz*vec2(.8,.33)+7.)*.7+n2*.3)); base=mix(base,vec3(.42,.40,.36),.32*smoothstep(.62,.8,n2)*smoothstep(.5,.75,vn(P.xz*1.1+30.))*(1.-jm));
+    float near=uBroom>.5?jm:max(jm,smoothstep(.02,.42,texture(uA,uv,log2(.075/uT*1024.)).w));
+    base=mix(base,vec3(.035,.028,.02)*(.6+n3),jm*(uConcrete>.5?.6:.9));
+    float grow=smoothstep(.34,.62,vn(P.xz*.62+4.)*.62+n2*.38),moss=near*grow*smoothstep(.25,.6,n3*.45+n2*.35+near*.55)*(uConcrete>.5?.55:1.);
+    base=mix(base,mix(vec3(.045,.062,.014),vec3(.17,.16,.035),clamp(n3*.7+vn(P.xz*2.3)*.6-.25,0.,1.))*(.6+.8*n3),clamp(moss*1.15,0.,.95)); sl=mix(sl,vec2(n3-.5,vn(P.xz*70.+19.)-.5)*1.1,moss*.8);
+    base=mix(base,base*vec3(.72,.86,.5),.6*smoothstep(.5,.75,vn(P.xz*.3+17.)*.7+n2*.3));
+    vec2 wob=vec2(vn(P.xz*1.3),vn(P.xz*1.3+40.))-.5; for(int i=0;i<3;i++){vec3 c=uScene>.5?(i==0?vec3(6.2,13.2,1.25):i==1?vec3(11.4,21.5,1.6):vec3(7.4,24.5,.7)):(i==0?vec3(.95,1.55,.2):vec3(9.)); // oil
+      float d=length((P.xz-c.xy)+wob*c.z*1.5)/c.z+(vn(P.xz*5./c.z)-.5)*.5; base*=mix(1.,.46,(1.-smoothstep(.35,1.25,d))*(1.-.35*n2));}
+  }
   vec3 n=normalize(vec3(-sl.x,1.,-sl.y)),V=-rd; float nl=max(dot(n,L),0.)/L.y;
   vec3 light=vec3(1.05,1.,.93)*nl*.78+vec3(.86,.94,1.08)*.36; light*=mix(.5,1.,ao); if(uBroom<.5&&uScene<.5&&jm>.01){float wa=texture(uA,uv+L.xz/L.y*.017/uT,lb).w; light*=mix(1.,.48,jm*smoothstep(.62,.38,wa)*uJoint);}
   vec3 col=base*light*(uScene>.5?1.24:1.3);
@@ -139,8 +151,37 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.MIRRORED_REPEAT); gl.activeTexture(gl.TEXTURE0); ok();
     }; im.src = SW.PHOTO[k];
   })));
+  // Weeds: real-looking plants placed in the joints, sized by distance like everything else in the photo.
+  function weeds(x, target, look, view, m, real, crop, zoom) {
+    let s = 7; const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const W = target.width, H = target.height, T = m.T * real, broom = look.type === 'broom', few = SW.TYPES[look.type].surface === 'concrete', cT = Math.cos(.1318), sT = Math.sin(.1318), fr = v => v - Math.floor(v);
+    const joint = (X, Z) => m.A[(Math.floor(fr(Z / T) * m.N) * m.N + Math.floor(fr(X / T) * m.N)) * 4 + 3];
+    const snap = (X, Z) => { // move to the closest joint
+      if (broom) return rnd() < .5 ? [5 * (Math.round(X / 5 + .45) - .45), Z] : [X, 5 * (Math.round(Z / 5 + .26) - .26)];
+      let b = -1, o = null; for (let i = 0; i < 40; i++) { const a = i * 2.4, r = .02 + i * .012, p = [X + Math.cos(a) * r, Z + Math.sin(a) * r], v = joint(...p); if (v > 200) return p; if (v > b) { b = v; o = p; } } return b > 110 ? o : null; };
+    const e = broom ? 1.15 : 1.05 * zoom, ex = broom ? 2.35 : .31, ez = broom ? 2.3 : .2, cp = Math.cos(.6), sp = Math.sin(.6), k = H / 2 / Math.tan(.37);
+    const see = crop ? (X, Z) => { const d = -X * sT + Z * cT, f = H / crop[2]; return [(800 + 800 * (X * cT + Z * sT) / d - crop[0]) * f, (564 + 800 * 5.2 / d - crop[1]) * f, 800 / d * f]; }
+      : (X, Z) => { const dx = X - ex, dz = Z - ez, d = dz * cp + e * sp; return [W / 2 + dx / d * k, H / 2 - (dz * sp - e * cp) / d * k, k / d]; };
+    const plants = SW.plants(), list = [], add = (X, Z, h, kind) => { if (crop && (X < -2 || X > 17.3 || Z > 36.8 || Z < 6)) return; const p = see(X, Z); if (p[0] < -W * .2 || p[0] > W * 1.2 || p[1] < 0 || p[1] > H * 1.25) return; list.push([Z, p[0], p[1], h * p[2], kind, rnd() < .5, rnd()]); };
+    const GRASS = [0, 2, 8, 0, 2, 11, 10], LEAF = [3, 4, 5, 6, 7, 9, 1];
+    if (crop) {
+      for (let i = 0; i < (few ? 34 : 120); i++) { // clumps that run along the joints
+        const cx = -2 + 19 * rnd(), cz = 7 + 30 * Math.pow(rnd(), 1.25), n = 3 + Math.floor(rnd() * 9), big = rnd() < .5, along = rnd() < .5;
+        for (let j = 0; j < n; j++) { const q = snap(cx + (rnd() - .5) * (along ? .5 : 3.2), cz + (rnd() - .5) * (along ? 3.8 : .5)); if (q) add(q[0], q[1], (big && j < 2 ? .5 + .5 * rnd() : .16 + .28 * rnd()), rnd() < .68 ? GRASS[Math.floor(rnd() * 7)] : LEAF[Math.floor(rnd() * 7)]); }
+      }
+      for (let i = 0; i < 150; i++) add(rnd() < .5 ? -1.95 + .35 * rnd() : 17.2 - .3 * rnd(), 7 + 29 * rnd(), .2 + .5 * rnd() * rnd(), GRASS[Math.floor(rnd() * 7)]); // edges
+      for (let i = 0; i < (few ? 90 : 520); i++) { const q = snap(-2 + 19 * rnd(), 7 + 29 * Math.pow(rnd(), 1.3)); if (q) add(q[0], q[1], .06 + .1 * rnd(), GRASS[Math.floor(rnd() * 3)]); }
+    } else for (let i = 0; i < (few ? 14 : 60); i++) { const q = snap(ex + (rnd() - .5) * 2.4 * zoom, ez + .5 + 2.6 * zoom * rnd()); if (q) add(q[0], q[1], (rnd() < .3 ? .26 : .09) * (.7 + .6 * rnd()), rnd() < .7 ? GRASS[Math.floor(rnd() * 7)] : LEAF[Math.floor(rnd() * 7)]); }
+    list.sort((a, b) => b[0] - a[0]); x.save(); x.imageSmoothingQuality = 'high';
+    for (const [, px, py, h, kind, flip, t] of list) {
+      const set = plants[kind], c = set.find(q => q.height >= h) || set[set.length - 1], w = h * c.width / c.height; if (h < 1.5) continue;
+      x.save(); x.translate(px, py); const g = x.createRadialGradient(0, 0, 0, 0, 0, w * .5); g.addColorStop(0, 'rgba(12,12,6,.5)'); g.addColorStop(1, 'rgba(12,12,6,0)'); x.save(); x.translate(w * .1, 0); x.scale(1, .3); x.fillStyle = g; x.fillRect(-w, -w, w * 2, w * 2); x.restore();
+      if (flip) x.scale(-1, 1); x.rotate((t - .5) * .16); x.filter = 'none'; x.drawImage(c, -w / 2, -h * .93, w, h); x.restore();
+    }
+    x.restore();
+  }
   SW.ready = k => !!cache[k];
-  SW.prepare = k => { if (!cache[k]) { gl.activeTexture(gl.TEXTURE0); const m = SW.makeMaps(k); cache[k] = { a: tex(m.A, m.N), b: tex(m.B, m.N), T: m.T, px: m.px }; } return cache[k]; };
+  SW.prepare = k => { if (!cache[k]) { gl.activeTexture(gl.TEXTURE0); const m = SW.makeMaps(k); cache[k] = { A: m.A, N: m.N, a: tex(m.A, m.N), b: tex(m.B, m.N), T: m.T, px: m.px }; } return cache[k]; };
   const lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.substr(i, 2), 16) / 255, 2.2));
 
   /* look: {type, colour, tone, border, sand, finish (object), grip}; view: 'patio' (real driveway), 'edge' (its border), 'close' or 'macro' */
@@ -151,21 +192,22 @@ void main(){
     gl.viewport(0, 0, w, h);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.a); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.b);
     const asp = w / h, close = view !== 'patio';
-    const scene = view === 'patio' || view === 'edge' || view === 'drive' || view === 'strip';
+    const scene = view === 'patio' || view === 'edge' || view === 'drive' || view === 'strip' || view === 'wide';
     f1('uAspect', asp); f1('uScene', scene ? 1 : 0); f1('uBroom', look.type === 'broom' ? 1 : 0); f1('uGrain', { slab: .6, stampslate: .4, stampstone: .4 }[look.type] || 1);
     f1('uFocus', view === 'macro' ? (look.type === 'broom' ? 0 : 1.75 * z) : 0); f1('uJoint', 1); f1('uSun', scene ? 0 : 1);
-    const real = scene ? 1.15 : 1; f1('uT', m.T * real); f1('uPx', m.px * real);
+    let cropX0, cropY0, cropH; const real = scene ? 1.15 : 1; f1('uT', m.T * real); f1('uPx', m.px * real);
     if (scene) { // crop of the driveway photo
-      let H = view === 'strip' ? 350 : view === 'drive' ? 500 : view === 'edge' ? 455 : asp < 1.5 ? 860 : 690, W = H * asp; if (W > 1600) { W = 1600; H = W / asp; }
-      const x1 = view === 'edge' ? Math.min(1600, 610 + W) : Math.min(1600, 1120 + W / 2), y1 = Math.min(1067, H > 1067 ? H : 1067);
-      gl.uniform4f(u('uCrop'), x1 - W / 2, y1 - H / 2, W / 2, H / 2);
+      let H = view === 'strip' ? 240 : view === 'wide' ? 520 : view === 'drive' ? 500 : view === 'edge' ? 455 : asp < 1.5 ? 860 : 690, W = H * asp; if (W > 1600) { W = 1600; H = W / asp; }
+      const x1 = view === 'edge' ? Math.min(1600, 610 + W) : Math.min(1600, (view === 'strip' ? 1190 : 1120) + W / 2), y1 = view === 'wide' ? Math.max(940, H) : 1067;
+      cropX0 = x1 - W; cropY0 = y1 - H; cropH = H; gl.uniform4f(u('uCrop'), x1 - W / 2, y1 - H / 2, W / 2, H / 2);
     } else if (view === 'macro') { const e = look.type === 'broom' ? 1.15 : 1.05 * z; f1('uFov', .74); f1('uPitch', .6); f3('uEye', look.type === 'broom' ? [2.35, e, 2.3] : [.31, e, .2]); }
     else { f1('uFov', .72); f1('uPitch', 1.0); f3('uEye', [0, 4.3 * z, 0]); }
     C.c.forEach((x, i) => f3('uC' + (i + 1), lin(x))); f1('uMix', C.mix); f1('uTone', look.tone || 0);
     f3('uSand', lin(SW.SANDS[look.sand].hex)); f1('uConcrete', SW.TYPES[look.type].surface === 'concrete' ? 1 : 0);
     f1('uBorder', on ? 1 : 0); f3('uB1', lin(on ? B.c[0] : '#000000')); f3('uB2', lin(on ? B.c[1] : '#000000'));
-    const F = look.finish; f1('uRich', F.rich); f1('uGloss', F.gloss); f1('uRough', F.rough); f1('uGrip', look.grip ? 1 : 0);
+    const F = look.finish; f1('uRich', F.rich); f1('uGloss', F.gloss); f1('uRough', F.rough); f1('uGrip', look.grip ? 1 : 0); f1('uWorn', look.worn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const x = target.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, target.width, target.height);
+    if (look.worn) weeds(x, target, look, view, m, real, scene && [cropX0, cropY0, cropH], z);
   };
 })();

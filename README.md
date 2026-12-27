@@ -10,7 +10,7 @@ A page to show clients at a quote. They pick their stone or concrete, sand and s
 
 To confirm with the supplier: Seal King lists 4 gloss levels for its concrete sealer but only names 3. "Natural" comes from its safety sheet list.
 
-Pictures: the house and driveway photo is by Retrato Inmobiliario on Unsplash (free to use under the Unsplash License, house number removed). The stone is drawn onto that driveway. The weeds, moss and stains in the "before" pictures are drawn too (`js/weeds.js`), so they are samples, not a real job. Product pictures belong to Seal King and Alliance Gator.
+Pictures: the house and driveway photo is by Retrato Inmobiliario on Unsplash (free to use under the Unsplash License, house number removed). The stone is drawn onto that driveway. The weeds, moss and stains in the "before" pictures are drawn too (`js/weeds.js`), so they are samples, not a real job. Concrete "before" pictures are only faded, dirty and stained, never chipped or cracked, because cleaning and sealing do not repair that. Product pictures belong to Seal King and Alliance Gator.
 
 Sand benefits come from Alliance Gator's Gator Maxx G2 product page.
 

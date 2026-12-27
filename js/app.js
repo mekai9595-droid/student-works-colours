@@ -21,7 +21,7 @@
   const VIEWS = { surface: ['patio'], type: ['patio', 'macro'], colour: ['patio', 'macro'], border: ['patio'], sand: ['macro', 'patio'], finish: ['macro', 'patio'], grip: ['macro', 'patio'], result: ['patio', 'macro'], start: ['patio'], summary: ['wide'] };
   const COMPARE = ['finish', 'result'];
   const viewLook = v => step === 'start' ? look({ finish: 'high' }) : v === 'macro' ? look({ border: 'none' }) : look();
-  const WORN = { finish: SW.UNSEALED, grip: false, worn: true }; // weeds, moss and grime
+  const WORN = { finish: SW.UNSEALED, grip: false, worn: true }; // interlock: weeds, moss and grime; concrete: faded and stained
   let swap = false, split = 45;
   function stage() {
     const s = $('#stage'); s.textContent = ''; s.className = 'stage';
@@ -83,7 +83,7 @@
   const product = (p, n = 9) => `<section class="product"><img src="${p.img}" alt="${p.name}"><div><h3>${p.name}</h3><ul>${p.facts.slice(0, n).map(f => `<li>${f}</li>`).join('')}</ul></div></section>`;
   const plain = { border: 'none', tone: 0 };
   const jobsList = () => { const base = { ...look(plain), finish: SW.UNSEALED, grip: false }, inter = st.surface === 'interlock';
-    return [['Deep clean', inter ? 'Out come the weeds, the moss and years of grime.' : 'Years of dirt and grime come off first.', base, 'strip', { ...base, ...WORN }],
+    return [['Deep clean', inter ? 'Out come the weeds, the moss and years of grime.' : 'Years of dirt, stains and tire marks come off first.', base, 'strip', { ...base, ...WORN }],
       ...(inter ? [['Re-sand', 'Fresh polymeric sand fills every joint and helps keep the weeds away.', base, 'macro']] : []),
       ['Seal', 'A sealer brings out the colour and protects it.', { ...base, finish: FINISHES.high }, 'macro']]; };
   // label, headline, line under it; b is where the choices go
@@ -99,7 +99,7 @@
       d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
       d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); addPhoto(e.dataTransfer.files[0]); }; b.append(d);
       if (st.photo) { const r = el('<button type="button" class="link">Remove photo</button>'); r.onclick = () => { st.photo = null; build(); }; b.append(r); }
-      return ['Optional', st.photo ? 'Here it is today.' : 'Got a photo of it today?', st.photo ? '' : 'Weeds and all. We will put it beside the finished look.'];
+      return ['Optional', st.photo ? 'Here it is today.' : 'Got a photo of it today?', st.photo ? '' : `${st.surface === 'concrete' ? 'Stains' : 'Weeds'} and all. We will put it beside the finished look.`];
     },
     type: b => { const l = Object.entries(TYPES).filter(([, t]) => t.surface === st.surface); b.append(cards('type', l.map(([key, t]) => ({ key, name: t.name, look: { ...look({ type: key, ...plain }), colour: t.colours[0] } })), 'close', l.length > 4 ? 'grid' : 'tall')); return ['The pattern', 'Which one looks like yours?']; },
     colour: b => {

@@ -86,13 +86,23 @@ void main(){
   vec3 base=mix(st,sand,jm); float rich=uRich*mix(1.,.75,jm);
   vec3 wet=base*.42/(1.-.58*base); base=mix(base,wet,rich); float lum=dot(base,vec3(.3,.59,.11)); base=max(mix(vec3(lum),base,1.+mix(.08,-.3,smoothstep(.42,.66,base.g/max(base.r,.001)))*rich),0.);
   float dust=(1.-smoothstep(0.,.3,uRich))*(.17+.26*vn(P.xz*1.3)*vn(P.xz*7.))*(uConcrete>.5?.6:1.); base=mix(base,vec3(.47,.455,.43)*(.75+.6*lum),dust*(1.-jm));
-  if(uWorn>.5){ // years of neglect: a grey-brown film over the colour, moss along the joints, washed-out sand, oil
+  if(uWorn>.5&&uConcrete>.5){ // tired concrete: washed-out colour, chalky haze, ground-in dirt, tire marks, drips. Nothing chipped or cracked: cleaning and sealing cannot fix that
+    float m1=vn(P.xz*.33+3.)*.6+vn(P.xz*.95+8.)*.4,m2=vn(P.xz*2.6+11.)*.5+vn(P.xz*7.3)*.3+vn(P.xz*23.)*.2,m3=vn(P.xz*60.+5.),l0=dot(base,vec3(.3,.59,.11)),up=uScene>.5?1.:0.;
+    base=mix(base,vec3(.43,.41,.37)*(.62+1.15*l0),uBroom>.5?.55:.80); // colour gone
+    base=mix(base,vec3(.50,.485,.455)*(.8+.3*m3),.68*smoothstep(.40,.66,m1*.65+m2*.35)*(1.-jm)); // chalky haze
+    base*=mix(vec3(1.),vec3(.50,.47,.42),.85*smoothstep(.44,.70,vn(P.xz*vec2(.42,.27)+21.)*.62+m2*.38)); // dirt and water marks
+    base*=mix(1.,.80,smoothstep(.45,.75,m2)*(.6+.4*m3)); base=mix(base,vec3(.085,.075,.06)*(.7+.6*m3),jm*.75); // dirt settled in the lines
+    float lane=min(abs(abs(P.x-4.3)-2.45),abs(abs(P.x-12.3)-2.45))+(vn(P.xz*vec2(.8,.25))-.5)*.35; if(uScene<.5) lane=abs(P.x-(uBroom>.5?3.05:.95)+(vn(P.xz*1.4)-.5)*.12)*2.4;
+    base*=mix(1.,.60,(1.-smoothstep(.2,.72,lane))*(.55+.45*vn(P.xz*vec2(5.,.5)))); // tire marks
+    for(int i=0;i<6;i++){float f=float(i); vec3 c=up>.5?vec3(i<3?4.4:12.1,0.,0.)+vec3((h1(f*7.1)-.5)*1.7,12.5+mod(f,3.)*4.1+h1(f*3.3)*2.,.28+.5*h1(f*5.7)):uBroom>.5?vec3(1.75+.32*f,3.0+.55*h1(f*3.3),.05+.07*h1(f*5.7)):vec3(-.35+.22*f,1.3+.8*h1(f*3.3),.04+.06*h1(f*5.7)); // oil drips
+      float d=length((P.xz-c.xy)*vec2(1.,.8+.4*h1(f*9.1)))/c.z+(vn(P.xz*1.3/c.z+f*5.)-.5)*.6; base*=mix(1.,.58,1.-smoothstep(.2,1.35,d));}
+  } else if(uWorn>.5){ // years of neglect: a grey-brown film over the colour, moss along the joints, washed-out sand, oil
     float n1=vn(P.xz*.45+2.)*.6+vn(P.xz*1.7)*.4,n2=vn(P.xz*3.1+11.)*.5+vn(P.xz*9.)*.3+vn(P.xz*31.)*.2,n3=vn(P.xz*70.+5.); float l0=dot(base,vec3(.3,.59,.11));
     base=mix(base,vec3(.158,.140,.112)*(.55+1.5*l0)*(.75+.5*n2),clamp(.52+.46*n1+.25*(r1-.5),.42,.88)*(1.-jm*.6));
     base*=mix(1.,.62,smoothstep(.55,.8,vn(P.xz*vec2(.8,.33)+7.)*.7+n2*.3)); base=mix(base,vec3(.42,.40,.36),.32*smoothstep(.62,.8,n2)*smoothstep(.5,.75,vn(P.xz*1.1+30.))*(1.-jm));
-    float near=uBroom>.5?jm:max(jm,smoothstep(.02,.42,texture(uA,uv,log2(.075/uT*1024.)).w));
-    base=mix(base,vec3(.035,.028,.02)*(.6+n3),jm*(uConcrete>.5?.6:.9));
-    float grow=smoothstep(.34,.62,vn(P.xz*.62+4.)*.62+n2*.38),moss=near*grow*smoothstep(.25,.6,n3*.45+n2*.35+near*.55)*(uConcrete>.5?.55:1.);
+    float near=max(jm,smoothstep(.02,.42,texture(uA,uv,log2(.075/uT*1024.)).w));
+    base=mix(base,vec3(.035,.028,.02)*(.6+n3),jm*.9);
+    float grow=smoothstep(.34,.62,vn(P.xz*.62+4.)*.62+n2*.38),moss=near*grow*smoothstep(.25,.6,n3*.45+n2*.35+near*.55);
     base=mix(base,mix(vec3(.045,.062,.014),vec3(.17,.16,.035),clamp(n3*.7+vn(P.xz*2.3)*.6-.25,0.,1.))*(.6+.8*n3),clamp(moss*1.15,0.,.95)); sl=mix(sl,vec2(n3-.5,vn(P.xz*70.+19.)-.5)*1.1,moss*.8);
     base=mix(base,base*vec3(.72,.86,.5),.6*smoothstep(.5,.75,vn(P.xz*.3+17.)*.7+n2*.3));
     vec2 wob=vec2(vn(P.xz*1.3),vn(P.xz*1.3+40.))-.5; for(int i=0;i<3;i++){vec3 c=uScene>.5?(i==0?vec3(6.2,13.2,1.25):i==1?vec3(11.4,21.5,1.6):vec3(7.4,24.5,.7)):(i==0?vec3(.95,1.55,.2):vec3(9.)); // oil
@@ -154,24 +164,23 @@ void main(){
   // Weeds: real-looking plants placed in the joints, sized by distance like everything else in the photo.
   function weeds(x, target, look, view, m, real, crop, zoom) {
     let s = 7; const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const W = target.width, H = target.height, T = m.T * real, broom = look.type === 'broom', few = SW.TYPES[look.type].surface === 'concrete', cT = Math.cos(.1318), sT = Math.sin(.1318), fr = v => v - Math.floor(v);
+    const W = target.width, H = target.height, T = m.T * real, cT = Math.cos(.1318), sT = Math.sin(.1318), fr = v => v - Math.floor(v);
     const joint = (X, Z) => m.A[(Math.floor(fr(Z / T) * m.N) * m.N + Math.floor(fr(X / T) * m.N)) * 4 + 3];
     const snap = (X, Z) => { // move to the closest joint
-      if (broom) return rnd() < .5 ? [5 * (Math.round(X / 5 + .45) - .45), Z] : [X, 5 * (Math.round(Z / 5 + .26) - .26)];
       let b = -1, o = null; for (let i = 0; i < 40; i++) { const a = i * 2.4, r = .02 + i * .012, p = [X + Math.cos(a) * r, Z + Math.sin(a) * r], v = joint(...p); if (v > 200) return p; if (v > b) { b = v; o = p; } } return b > 110 ? o : null; };
-    const e = broom ? 1.15 : 1.05 * zoom, ex = broom ? 2.35 : .31, ez = broom ? 2.3 : .2, cp = Math.cos(.6), sp = Math.sin(.6), k = H / 2 / Math.tan(.37);
+    const e = 1.05 * zoom, ex = .31, ez = .2, cp = Math.cos(.6), sp = Math.sin(.6), k = H / 2 / Math.tan(.37);
     const see = crop ? (X, Z) => { const d = -X * sT + Z * cT, f = H / crop[2]; return [(800 + 800 * (X * cT + Z * sT) / d - crop[0]) * f, (564 + 800 * 5.2 / d - crop[1]) * f, 800 / d * f]; }
       : (X, Z) => { const dx = X - ex, dz = Z - ez, d = dz * cp + e * sp; return [W / 2 + dx / d * k, H / 2 - (dz * sp - e * cp) / d * k, k / d]; };
     const plants = SW.plants(), list = [], add = (X, Z, h, kind) => { if (crop && (X < -2 || X > 17.3 || Z > 36.8 || Z < 6)) return; const p = see(X, Z); if (p[0] < -W * .2 || p[0] > W * 1.2 || p[1] < 0 || p[1] > H * 1.25) return; list.push([Z, p[0], p[1], h * p[2], kind, rnd() < .5, rnd()]); };
     const GRASS = [0, 2, 8, 0, 2, 11, 10], LEAF = [3, 4, 5, 6, 7, 9, 1];
     if (crop) {
-      for (let i = 0; i < (few ? 34 : 120); i++) { // clumps that run along the joints
+      for (let i = 0; i < 120; i++) { // clumps that run along the joints
         const cx = -2 + 19 * rnd(), cz = 7 + 30 * Math.pow(rnd(), 1.25), n = 3 + Math.floor(rnd() * 9), big = rnd() < .5, along = rnd() < .5;
         for (let j = 0; j < n; j++) { const q = snap(cx + (rnd() - .5) * (along ? .5 : 3.2), cz + (rnd() - .5) * (along ? 3.8 : .5)); if (q) add(q[0], q[1], (big && j < 2 ? .5 + .5 * rnd() : .16 + .28 * rnd()), rnd() < .68 ? GRASS[Math.floor(rnd() * 7)] : LEAF[Math.floor(rnd() * 7)]); }
       }
       for (let i = 0; i < 150; i++) add(rnd() < .5 ? -1.95 + .35 * rnd() : 17.2 - .3 * rnd(), 7 + 29 * rnd(), .2 + .5 * rnd() * rnd(), GRASS[Math.floor(rnd() * 7)]); // edges
-      for (let i = 0; i < (few ? 90 : 520); i++) { const q = snap(-2 + 19 * rnd(), 7 + 29 * Math.pow(rnd(), 1.3)); if (q) add(q[0], q[1], .06 + .1 * rnd(), GRASS[Math.floor(rnd() * 3)]); }
-    } else for (let i = 0; i < (few ? 14 : 60); i++) { const q = snap(ex + (rnd() - .5) * 2.4 * zoom, ez + .5 + 2.6 * zoom * rnd()); if (q) add(q[0], q[1], (rnd() < .3 ? .26 : .09) * (.7 + .6 * rnd()), rnd() < .7 ? GRASS[Math.floor(rnd() * 7)] : LEAF[Math.floor(rnd() * 7)]); }
+      for (let i = 0; i < 520; i++) { const q = snap(-2 + 19 * rnd(), 7 + 29 * Math.pow(rnd(), 1.3)); if (q) add(q[0], q[1], .06 + .1 * rnd(), GRASS[Math.floor(rnd() * 3)]); }
+    } else for (let i = 0; i < 60; i++) { const q = snap(ex + (rnd() - .5) * 2.4 * zoom, ez + .5 + 2.6 * zoom * rnd()); if (q) add(q[0], q[1], (rnd() < .3 ? .26 : .09) * (.7 + .6 * rnd()), rnd() < .7 ? GRASS[Math.floor(rnd() * 7)] : LEAF[Math.floor(rnd() * 7)]); }
     list.sort((a, b) => b[0] - a[0]); x.save(); x.imageSmoothingQuality = 'high';
     for (const [, px, py, h, kind, flip, t] of list) {
       const set = plants[kind], c = set.find(q => q.height >= h) || set[set.length - 1], w = h * c.width / c.height; if (h < 1.5) continue;
@@ -208,6 +217,6 @@ void main(){
     const F = look.finish; f1('uRich', F.rich); f1('uGloss', F.gloss); f1('uRough', F.rough); f1('uGrip', look.grip ? 1 : 0); f1('uWorn', look.worn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const x = target.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, target.width, target.height);
-    if (look.worn) weeds(x, target, look, view, m, real, scene && [cropX0, cropY0, cropH], z);
+    if (look.worn && SW.TYPES[look.type].surface !== 'concrete') weeds(x, target, look, view, m, real, scene && [cropX0, cropY0, cropH], z);
   };
 })();

@@ -4,13 +4,13 @@ A page to show clients at a quote. They pick their stone or concrete, sand and s
 
 - **Open it:** double-click `index.html`, or use the web address once it is published. Nothing to install.
 - **Move through the slides** with Back and Next, the arrow keys or a presentation clicker.
-- **See more:** click the small picture in the corner to swap it with the big one. On the shine and result slides, drag the line to compare not sealed with sealed.
+- **See more:** click the small picture in the corner to swap it with the big one. Drag the line on the first, result and last slides to compare the weedy "before" with the finished look. On the shine slide it compares not sealed with sealed.
 - **Photos** can be iPhone (HEIC), JPG or PNG. HEIC needs Safari, or an up-to-date Chrome or Edge. They stay on the computer. They are never uploaded or stored, and clear when you start a new project.
 - **Change names, colours or wording:** edit `js/data.js`.
 
 To confirm with the supplier: Seal King lists 4 gloss levels for its concrete sealer but only names 3. "Natural" comes from its safety sheet list.
 
-Pictures: the house and driveway photo is by Retrato Inmobiliario on Unsplash (free to use under the Unsplash License, house number removed). The stone is drawn onto that driveway. Product pictures belong to Seal King and Alliance Gator.
+Pictures: the house and driveway photo is by Retrato Inmobiliario on Unsplash (free to use under the Unsplash License, house number removed). The stone is drawn onto that driveway. The weeds, moss and stains in the "before" pictures are drawn too (`js/weeds.js`), so they are samples, not a real job. Product pictures belong to Seal King and Alliance Gator.
 
 Sand benefits come from Alliance Gator's Gator Maxx G2 product page.
 
